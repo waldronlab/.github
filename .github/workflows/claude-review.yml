@@ -16,7 +16,7 @@ on:
   workflow_call:
     inputs:
       review_focus:
-        description: "Extra, repository-specific instructions appended to the review prompt"
+        description: "Extra, repository-specific instructions appended to the review prompt, after the built-in R package rules"
         required: false
         type: string
         default: ""
@@ -87,6 +87,26 @@ jobs:
             important issues in order, or says plainly that you found
             nothing worth raising. Only post GitHub comments; don't put
             review text in your final message.
+
+            If the repository is an R package (it has a DESCRIPTION file),
+            also apply these rules from Bioconductor's draft-r-package-pr
+            skill (https://github.com/Bioconductor/ai-agent-skills/blob/devel/skills/draft-r-package-pr/SKILL.md).
+            Keep them the same as in claude.yml.
+            - The PR must not change `Version:` in DESCRIPTION. If it does,
+              ask for that change to be reverted: the maintainer bumps the
+              version when pushing to Bioconductor after the merge. Never
+              ask for a version bump.
+            - Flag changes that don't belong in the PR: unrelated fixes or
+              refactoring, whitespace-only changes, a `RoxygenNote` or
+              `Config/roxygen2/version` bump or `.Rd` files regenerated only
+              by a newer roxygen2, `NAMESPACE`, `Collate` or dependency
+              changes the code doesn't need, and committed build or check
+              output.
+            - Exported functions must be documented. If DESCRIPTION has a
+              `RoxygenNote` or `Config/roxygen2/version` field, the `man/`
+              files must be regenerated from the roxygen comments and
+              committed; otherwise the `.Rd` files are written by hand.
+            - A NEWS entry is welcome but not required.
 
             ${{ inputs.review_focus }}
           claude_args: |

@@ -141,19 +141,21 @@ The token acts as the person who created it. Anyone who can edit workflows in a 
 | `label_trigger` | `string` | `claude` | Issue label that invokes Claude. Use it instead of assigning the issue to Claude, which GitHub doesn't allow on private organization repositories. |
 | `claude_args` | `string` | `""` | Extra Claude Code CLI arguments, e.g. `--max-turns 10` |
 | `timeout_minutes` | `number` | `30` | Job timeout; also caps usage per run |
-| `review_focus` | `string` | `""` | Repository-specific review instructions, used on pull requests. Pass the same text as to `claude-review.yml` so that `@claude review` follows them too |
+| `review_focus` | `string` | `""` | Repository-specific review instructions, used on pull requests and added after the built-in ones, which include [R package rules](#claude-code-claudeyml-and-claude-reviewyml). Pass the same text as to `claude-review.yml` so that `@claude review` follows them too |
 
 #### `claude-review.yml` inputs
 
 | Input | Type | Default | Description |
 |---|---|---|---|
-| `review_focus` | `string` | `""` | Repository-specific instructions appended to the review prompt |
+| `review_focus` | `string` | `""` | Repository-specific instructions appended to the review prompt, after the built-in R package rules |
 | `claude_args` | `string` | `""` | Extra Claude Code CLI arguments, e.g. `--model opus` |
 | `timeout_minutes` | `number` | `20` | Job timeout |
 
 The review runs once per pull request, not on every push, to save usage. Comment `@claude review` for another review. That review runs in `claude.yml`, which gives Claude the same review instructions and `review_focus` (if you pass it to both workflows) and tells it to read the changes with `gh pr diff`. The differences: it runs with write access, it posts inline comments but puts its summary in its progress comment rather than a separate comment, and it follows anything else the comment asks. The automatic review skips draft pull requests, pull requests opened by bots, and pull requests from forks, which can't receive secrets; someone with write access can still ask for a review of a fork pull request with `@claude review`.
 
-Example inputs for an R package, in the caller file above:
+Both reviews already include rules for R packages, applied when the repository has a `DESCRIPTION` file. They follow Bioconductor's [draft-r-package-pr](https://github.com/Bioconductor/ai-agent-skills/blob/devel/skills/draft-r-package-pr/SKILL.md) skill: a pull request must not change `Version:` (the maintainer bumps it when pushing to Bioconductor after the merge), and the reviewer flags unrelated or whitespace-only changes, roxygen2 regeneration noise, unneeded `NAMESPACE` or dependency changes, committed build output, and undocumented exports. Use `review_focus` only for what is particular to a repository; don't ask it to follow "Bioconductor guidelines", which leads the reviewer to request version bumps.
+
+Example `review_focus` input, in the caller file above:
 
 ```yaml
   claude:
@@ -168,7 +170,7 @@ Example inputs for an R package, in the caller file above:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     with:
-      review_focus: "This is a Bioconductor package: check that exported functions are documented and that new code follows Bioconductor guidelines."
+      review_focus: "Flag any change to the reference results in inst/extdata."
   review:
     if: github.event_name == 'pull_request'
     permissions:
@@ -179,7 +181,7 @@ Example inputs for an R package, in the caller file above:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     with:
-      review_focus: "This is a Bioconductor package: check that exported functions are documented and that new code follows Bioconductor guidelines."
+      review_focus: "Flag any change to the reference results in inst/extdata."
 ```
 
 #### Repositories outside the waldronlab organization
