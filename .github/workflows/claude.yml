@@ -9,7 +9,7 @@ name: Claude Code (reusable)
 #
 # On a pull request, Claude is told to read the changes with `gh pr diff`
 # and, when asked for a review, to follow the same instructions as
-# claude-review.yml, including `review_focus`.
+# claude-review.yml, including the R package rules and `review_focus`.
 #
 # Usage: see "Claude Code" in this repository's README.
 
@@ -37,7 +37,7 @@ on:
         type: number
         default: 30
       review_focus:
-        description: "Repository-specific review instructions, used on pull requests; pass the same text as to claude-review.yml"
+        description: "Repository-specific review instructions, used on pull requests and added to the built-in ones (which include R package rules); pass the same text as to claude-review.yml"
         required: false
         type: string
         default: ""
@@ -94,6 +94,12 @@ jobs:
           - missing tests for new behaviour;
           - security problems.
           Skip style preferences that a linter would catch, and don't praise or summarise the pull request back to the author. Put each specific issue in an inline comment on the relevant line, using mcp__github_inline_comment__create_inline_comment with `confirmed: true`, and say how to fix it; these inline comments are an exception to the rule against creating new comments. Then, in your tracking comment (mcp__github_comment__update_claude_comment), list the most important issues in order, or say plainly that you found nothing worth raising.
+
+          If the repository is an R package (it has a DESCRIPTION file), also apply these rules from Bioconductor's draft-r-package-pr skill (https://github.com/Bioconductor/ai-agent-skills/blob/devel/skills/draft-r-package-pr/SKILL.md). Keep them the same as in claude-review.yml.
+          - The pull request must not change `Version:` in DESCRIPTION. If it does, ask for that change to be reverted: the maintainer bumps the version when pushing to Bioconductor after the merge. Never ask for a version bump.
+          - Flag changes that don't belong in the pull request: unrelated fixes or refactoring, whitespace-only changes, a `RoxygenNote` or `Config/roxygen2/version` bump or `.Rd` files regenerated only by a newer roxygen2, `NAMESPACE`, `Collate` or dependency changes the code doesn't need, and committed build or check output.
+          - Exported functions must be documented. If DESCRIPTION has a `RoxygenNote` or `Config/roxygen2/version` field, the `man/` files must be regenerated from the roxygen comments and committed; otherwise the `.Rd` files are written by hand.
+          - A NEWS entry is welcome but not required.
           EOF
             if [ -n "$REVIEW_FOCUS" ]; then
               printf '\nRepository-specific review instructions:\n%s\n' "$REVIEW_FOCUS"
